@@ -1,0 +1,51 @@
+name: guitar_hands
+description: "Aprende guitarra con tablaturas animadas y una mano 3D que muestra la digitación recomendada."
+publish_to: 'none'
+
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.12.1
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  cupertino_icons: ^1.0.8
+  provider: ^6.1.2
+  path_provider: ^2.1.4
+  file_picker: ^10.1.2
+  shared_preferences: ^2.3.2
+  # Gestos faciales (solo Android/iOS; en escritorio la función se desactiva)
+  camera: ^0.11.0
+  google_mlkit_face_detection: ^0.13.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+  flutter_lints: ^6.0.0
+  flutter_launcher_icons: ^0.13.1
+  flutter_native_splash: ^2.4.0
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - assets/tabs/tablatura_ejemplo.txt
+    - assets/images/empty_state.png
+
+flutter_launcher_icons:
+  android: "launcher_icon"
+  ios: true
+  image_path: "assets/images/launcher_icon.png"
+  adaptive_icon_background: "#11141B"
+  adaptive_icon_foreground: "assets/images/launcher_icon.png"
+
+flutter_native_splash:
+  color: "#11141B"
+  image: "assets/images/splash_logo.png"
+  android: true
+  ios: true
+  web: false
+
