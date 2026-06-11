@@ -16,6 +16,12 @@ class PlaybackController extends ChangeNotifier {
   bool _playing = false;
   double _speed = 1.0;
 
+  /// Se invoca cuando la reproducción alcanza un evento nuevo (también al
+  /// saltar de nota con los botones, pero no al arrastrar la barra de
+  /// progreso). Útil para reproducir tonos o efectos por nota.
+  void Function(TabEvent event)? onEventStart;
+  int _firedEventIndex = -1;
+
   /// Pasos musicales por segundo a velocidad 1x.
   static const double baseStepsPerSecond = 3.0;
 
@@ -31,6 +37,7 @@ class PlaybackController extends ChangeNotifier {
     _frames = FingeringEngine.compute(tab);
     _time = 0;
     _playing = false;
+    _firedEventIndex = -1;
     notifyListeners();
   }
 
@@ -77,12 +84,16 @@ class PlaybackController extends ChangeNotifier {
       _time = duration;
       _playing = false;
     }
+    _fireNewEvent();
     notifyListeners();
   }
 
   void play() {
     if (_tab.isEmpty) return;
-    if (_time >= duration) _time = 0;
+    if (_time >= duration) {
+      _time = 0;
+      _firedEventIndex = -1;
+    }
     _playing = true;
     notifyListeners();
   }
@@ -94,13 +105,19 @@ class PlaybackController extends ChangeNotifier {
 
   void togglePlay() => _playing ? pause() : play();
 
+  /// Rango de velocidad: desde muy lento (5%) hasta el doble.
+  static const double minSpeed = 0.02;
+  static const double maxSpeed = 1.0;
+
   void setSpeed(double value) {
-    _speed = value.clamp(0.25, 2.0);
+    _speed = value.clamp(minSpeed, maxSpeed);
     notifyListeners();
   }
 
   void seekToProgress(double p) {
     _time = (p.clamp(0.0, 1.0)) * duration;
+    // Al arrastrar no se dispara onEventStart: sincronizar sin avisar.
+    _firedEventIndex = currentEventIndex;
     notifyListeners();
   }
 
@@ -118,6 +135,7 @@ class PlaybackController extends ChangeNotifier {
 
   void restart() {
     _time = 0;
+    _firedEventIndex = -1;
     notifyListeners();
   }
 
@@ -126,6 +144,18 @@ class PlaybackController extends ChangeNotifier {
     if (events.isEmpty) return;
     final i = index.clamp(0, events.length - 1);
     _time = events[i].time;
+    _fireNewEvent();
     notifyListeners();
+  }
+
+  /// Dispara [onEventStart] si la posición actual cae en un evento distinto
+  /// al último notificado.
+  void _fireNewEvent() {
+    final i = currentEventIndex;
+    if (i == _firedEventIndex) return;
+    _firedEventIndex = i;
+    if (i < 0) return;
+    final event = _tab.events[i];
+    if (event.notes.isNotEmpty) onEventStart?.call(event);
   }
 }

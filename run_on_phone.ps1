@@ -1,4 +1,4 @@
-# GuitarHands — levantar en celular Android conectado por USB
+# Guitar Hands — levantar en celular Android conectado por USB
 # Uso: .\run_on_phone.ps1          (modo debug normal)
 #      .\run_on_phone.ps1 -Release  (modo release, más rápido)
 #      .\run_on_phone.ps1 -Profile  (modo profile, para profiling)

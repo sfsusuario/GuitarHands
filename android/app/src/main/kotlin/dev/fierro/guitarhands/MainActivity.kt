@@ -1,4 +1,4 @@
-package com.guitarhands.guitar_hands
+package dev.fierro.guitarhands
 
 import io.flutter.embedding.android.FlutterActivity
 

@@ -17,6 +17,9 @@ const Map<int, Color> kFingerColors = {
 
 const List<String> kFingerNames = ['índice', 'medio', 'anular', 'meñique'];
 
+/// Duración (s) del efecto visual de cuerda vibrando tras sonar una nota.
+const double kStringVibeDuration = 0.8;
+
 /// Mástil de guitarra animado con una mano estilizada en 3D que indica
 /// dónde colocar cada dedo. El mástil se desplaza suavemente siguiendo la
 /// posición recomendada de la mano y los dedos se animan hacia su objetivo.
@@ -48,6 +51,11 @@ class _FretboardViewState extends State<FretboardView>
   /// Qué dedos están presionando actualmente (para dibujarlos "apoyados").
   final List<bool> _fingerDown = List.filled(4, false);
 
+  /// Segundos transcurridos desde que cada cuerda sonó por última vez
+  /// (infinito = en reposo). Alimenta el efecto de "cuerda vibrando".
+  final List<double> _stringVibe = List.filled(6, double.infinity);
+  int _lastEventIndex = -1;
+
   @override
   void initState() {
     super.initState();
@@ -71,6 +79,26 @@ class _FretboardViewState extends State<FretboardView>
     final targetScroll = math.max(0.0, frame.handPosition - 2.3);
 
     var changed = false;
+
+    // Efecto de cuerda vibrando: al llegar a un evento nuevo, las cuerdas
+    // que suenan arrancan su animación; luego el reloj avanza hasta apagarse.
+    final eventIndex = widget.controller.currentEventIndex;
+    if (eventIndex != _lastEventIndex) {
+      _lastEventIndex = eventIndex;
+      final event = widget.controller.currentEvent;
+      if (eventIndex >= 0 && event != null) {
+        for (final note in event.notes) {
+          _stringVibe[note.string] = 0;
+        }
+        changed = true;
+      }
+    }
+    for (var s = 0; s < 6; s++) {
+      if (_stringVibe[s] < kStringVibeDuration) {
+        _stringVibe[s] += dt;
+        changed = true;
+      }
+    }
 
     // Suavizado exponencial hacia los objetivos.
     final scrollEase = 1 - math.exp(-dt * 5.0);
@@ -128,6 +156,7 @@ class _FretboardViewState extends State<FretboardView>
         fingering: controller.currentFingering,
         currentEvent: controller.currentEvent,
         upcoming: controller.upcomingEvents(3),
+        stringVibe: List.of(_stringVibe),
       ),
       child: const SizedBox.expand(),
     );
@@ -169,6 +198,9 @@ class _FretboardPainter extends CustomPainter {
   final TabEvent? currentEvent;
   final List<TabEvent> upcoming;
 
+  /// Segundos desde que cada cuerda sonó (>= [kStringVibeDuration] = quieta).
+  final List<double> stringVibe;
+
   _FretboardPainter({
     required this.scrollFret,
     required this.fingerPos,
@@ -176,6 +208,7 @@ class _FretboardPainter extends CustomPainter {
     required this.fingering,
     required this.currentEvent,
     required this.upcoming,
+    required this.stringVibe,
   });
 
   @override
@@ -243,15 +276,40 @@ class _FretboardPainter extends CustomPainter {
       }
     }
 
-    // Cuerdas (más graves = más gruesas).
+    // Cuerdas (más graves = más gruesas). Las que acaban de sonar se dibujan
+    // como una onda que se desvanece: ayuda visual del momento de cada nota.
     for (var s = 0; s < 6; s++) {
       final y = g.stringY(s.toDouble());
-      canvas.drawLine(
-        Offset(0, y),
-        Offset(size.width, y),
+      final elapsed = stringVibe[s];
+      final paint = Paint()..strokeWidth = 1.0 + s * 0.55;
+      if (elapsed >= kStringVibeDuration) {
+        paint.color = const Color(0xFFD9D4C5);
+        canvas.drawLine(Offset(0, y), Offset(size.width, y), paint);
+        continue;
+      }
+      final decay = 1 - elapsed / kStringVibeDuration;
+      paint
+        ..color = Color.lerp(const Color(0xFFD9D4C5), Colors.amberAccent,
+            0.7 * decay)!
+        ..style = PaintingStyle.stroke;
+      // Onda viajera amortiguada; las graves vibran más lento y más amplio.
+      final amp = g.stringSpacing * (0.16 + s * 0.015) * decay * decay;
+      final omega = 2 * math.pi * (15.0 - s * 1.4);
+      final k = 2 * math.pi / (g.fretWidth * 1.35);
+      final wave = Path()..moveTo(0, y);
+      for (var x = 8.0; x <= size.width; x += 8.0) {
+        wave.lineTo(x, y + amp * math.sin(k * x - omega * elapsed));
+      }
+      wave.lineTo(size.width, y);
+      canvas.drawPath(wave, paint);
+      // Halo suave alrededor de la cuerda que vibra.
+      canvas.drawPath(
+        wave,
         Paint()
-          ..color = const Color(0xFFD9D4C5)
-          ..strokeWidth = 1.0 + s * 0.55,
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = (1.0 + s * 0.55) + 4
+          ..color = Colors.amberAccent.withValues(alpha: 0.18 * decay)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
       );
     }
 

@@ -19,6 +19,10 @@ dependencies:
   # Gestos faciales (solo Android/iOS; en escritorio la función se desactiva)
   camera: ^0.11.0
   google_mlkit_face_detection: ^0.13.1
+  # Tonos cortos por nota (reproduce WAVs sintetizados en caliente)
+  audioplayers: ^6.1.0
+  # Mantener la pantalla encendida mientras se practica
+  wakelock_plus: ^1.2.8
 
 dev_dependencies:
   flutter_test:

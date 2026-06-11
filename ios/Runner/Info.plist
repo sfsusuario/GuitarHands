@@ -27,7 +27,7 @@
 		<key>LSRequiresIPhoneOS</key>
 		<true/>
 		<key>NSCameraUsageDescription</key>
-		<string>GuitarHands usa la cámara frontal para reconocer gestos faciales (guiños y parpadeos) que controlan la reproducción de la tablatura.</string>
+		<string>Guitar Hands usa la cámara frontal para reconocer gestos faciales (guiños y parpadeos) que controlan la reproducción de la tablatura.</string>
 		<key>UIApplicationSceneManifest</key>
 		<dict>
 			<key>UIApplicationSupportsMultipleScenes</key>

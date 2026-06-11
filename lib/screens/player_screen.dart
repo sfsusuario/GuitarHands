@@ -2,12 +2,14 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../controllers/playback_controller.dart';
 import '../models/guitar_tab.dart';
 import '../services/app_settings.dart';
 import '../services/face_gesture_service.dart';
 import '../services/library_service.dart';
+import '../services/tone_player.dart';
 import '../widgets/fretboard_view.dart';
 import '../widgets/note_river.dart';
 
@@ -23,8 +25,10 @@ class PlayerScreen extends StatefulWidget {
 
 class _PlayerScreenState extends State<PlayerScreen> {
   final PlaybackController _controller = PlaybackController();
+  final TonePlayer _tones = TonePlayer();
   StreamSubscription<FaceCommand>? _gestureSub;
   late final FaceGestureService _gestures;
+  late final AppSettings _settings;
   bool _loading = true;
   String? _loadError;
 
@@ -32,8 +36,23 @@ class _PlayerScreenState extends State<PlayerScreen> {
   void initState() {
     super.initState();
     _gestures = context.read<FaceGestureService>();
+    _settings = context.read<AppSettings>();
+    _controller.onEventStart = _onEventStart;
+    _applyWakelock(_settings.keepScreenOn);
     _loadTab();
     WidgetsBinding.instance.addPostFrameCallback((_) => _syncGestures());
+  }
+
+  void _onEventStart(TabEvent event) {
+    if (_settings.tonesEnabled) _tones.playEvent(event);
+  }
+
+  /// Mantiene (o libera) la pantalla encendida; en plataformas sin soporte
+  /// falla en silencio.
+  Future<void> _applyWakelock(bool on) async {
+    try {
+      on ? await WakelockPlus.enable() : await WakelockPlus.disable();
+    } catch (_) {}
   }
 
   Future<void> _loadTab() async {
@@ -121,6 +140,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
   void dispose() {
     _gestureSub?.cancel();
     _gestures.stop();
+    _tones.dispose();
+    _applyWakelock(false);
     _controller.dispose();
     super.dispose();
   }
@@ -164,10 +185,22 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       style: const TextStyle(color: Colors.white70)))
               : Column(
                   children: [
+                    _SpeedBar(controller: _controller),
                     Expanded(flex: 5, child: FretboardView(controller: _controller)),
                     const _FingerLegend(),
                     Expanded(flex: 2, child: NoteRiver(controller: _controller)),
-                    _Controls(controller: _controller),
+                    _Controls(
+                      controller: _controller,
+                      tonesEnabled: settings.tonesEnabled,
+                      keepScreenOn: settings.keepScreenOn,
+                      onToggleTones: () =>
+                          _settings.setTonesEnabled(!_settings.tonesEnabled),
+                      onToggleKeepScreenOn: () async {
+                        final value = !_settings.keepScreenOn;
+                        await _settings.setKeepScreenOn(value);
+                        await _applyWakelock(value);
+                      },
+                    ),
                   ],
                 ),
     );
@@ -239,10 +272,82 @@ class _FingerLegend extends StatelessWidget {
   }
 }
 
-class _Controls extends StatelessWidget {
+/// Control de velocidad grande, encima del mástil: a la vista y fácil de
+/// graduar mientras se practica.
+class _SpeedBar extends StatelessWidget {
   final PlaybackController controller;
 
-  const _Controls({required this.controller});
+  const _SpeedBar({required this.controller});
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: controller,
+      builder: (context, _) {
+        return Container(
+          color: const Color(0xFF161B27),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+          child: Row(
+            children: [
+              const Icon(Icons.speed, color: Colors.white70, size: 26),
+              Expanded(
+                child: SliderTheme(
+                  data: SliderTheme.of(context).copyWith(
+                    trackHeight: 8,
+                    thumbShape:
+                        const RoundSliderThumbShape(enabledThumbRadius: 13),
+                    overlayShape:
+                        const RoundSliderOverlayShape(overlayRadius: 22),
+                  ),
+                  child: Slider(
+                    value: controller.speed,
+                    min: PlaybackController.minSpeed,
+                    max: PlaybackController.maxSpeed,
+                    // Pasos de 0.05x: permiten ritmos de práctica muy lentos.
+                    divisions: 39,
+                    label: '${controller.speed.toStringAsFixed(2)}x',
+                    activeColor: Colors.lightBlueAccent,
+                    onChanged: (v) {
+                      controller.setSpeed(v);
+                      context.read<AppSettings>().setPlaybackSpeed(v);
+                    },
+                  ),
+                ),
+              ),
+              SizedBox(
+                width: 64,
+                child: Text(
+                  '${controller.speed.toStringAsFixed(2)}x',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  textAlign: TextAlign.right,
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _Controls extends StatelessWidget {
+  final PlaybackController controller;
+  final bool tonesEnabled;
+  final bool keepScreenOn;
+  final VoidCallback onToggleTones;
+  final VoidCallback onToggleKeepScreenOn;
+
+  const _Controls({
+    required this.controller,
+    required this.tonesEnabled,
+    required this.keepScreenOn,
+    required this.onToggleTones,
+    required this.onToggleKeepScreenOn,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -299,30 +404,32 @@ class _Controls extends StatelessWidget {
                     icon: const Icon(Icons.skip_next, color: Colors.white),
                     onPressed: controller.stepForward,
                   ),
-                  const SizedBox(width: 8),
-                  const Icon(Icons.speed, color: Colors.white54, size: 18),
-                  Expanded(
-                    child: Slider(
-                      value: controller.speed,
-                      min: 0.25,
-                      max: 2.0,
-                      divisions: 7,
-                      label: '${controller.speed.toStringAsFixed(2)}x',
-                      activeColor: Colors.lightBlueAccent,
-                      onChanged: (v) {
-                        controller.setSpeed(v);
-                        context.read<AppSettings>().setPlaybackSpeed(v);
-                      },
+                  const Spacer(),
+                  IconButton(
+                    tooltip: tonesEnabled
+                        ? 'Silenciar tonos de las notas'
+                        : 'Reproducir tonos de las notas',
+                    icon: Icon(
+                      tonesEnabled ? Icons.music_note : Icons.music_off,
+                      color: tonesEnabled
+                          ? Colors.lightBlueAccent
+                          : Colors.white38,
                     ),
+                    onPressed: onToggleTones,
                   ),
-                  SizedBox(
-                    width: 48,
-                    child: Text(
-                      '${controller.speed.toStringAsFixed(2)}x',
-                      style: const TextStyle(
-                          color: Colors.white70, fontSize: 12),
-                      textAlign: TextAlign.right,
+                  IconButton(
+                    tooltip: keepScreenOn
+                        ? 'Pantalla siempre encendida (tocar para permitir '
+                            'que se apague)'
+                        : 'Mantener la pantalla encendida',
+                    icon: Icon(
+                      keepScreenOn
+                          ? Icons.lightbulb
+                          : Icons.lightbulb_outline,
+                      color:
+                          keepScreenOn ? Colors.amberAccent : Colors.white38,
                     ),
+                    onPressed: onToggleKeepScreenOn,
                   ),
                 ],
               ),

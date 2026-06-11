@@ -20,7 +20,7 @@ class LibraryScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: const Color(0xFF11141B),
       appBar: AppBar(
-        title: const Text('GuitarHands · Mis tablaturas'),
+        title: const Text('Guitar Hands · Mis tablaturas'),
         backgroundColor: const Color(0xFF1B2030),
         foregroundColor: Colors.white,
       ),

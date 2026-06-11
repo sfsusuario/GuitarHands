@@ -11,6 +11,11 @@ import '../models/guitar_tab.dart';
 ///  - Si la posición anterior aún cubre las notas actuales, se mantiene.
 ///  - Con notas nuevas se mira hacia adelante (lookahead) para escoger la
 ///    posición que también sirva a los próximos eventos.
+///
+/// Restricciones físicas de la mano: un dedo nunca pisa dos cuerdas en
+/// trastes distintos, y dos notas en el mismo traste usan dedos distintos
+/// salvo que falten dedos (entonces se usa cejilla). El pulgar no participa:
+/// es demasiado poco flexible para digitaciones recomendadas.
 class FingeringEngine {
   /// Cuántos eventos futuros se consideran al decidir mover la mano.
   static const int lookahead = 4;
@@ -55,12 +60,13 @@ class FingeringEngine {
     // Histéresis: si la posición previa sigue sirviendo, no mover la mano.
     if (previous >= low && previous <= high) return previous;
 
-    // Candidatos: elegir el que minimice el salto actual y además
-    // cubra la mayor cantidad de eventos próximos.
+    // Candidatos: elegir el que minimice el salto actual y la tensión de los
+    // dedos, y que además cubra la mayor cantidad de eventos próximos.
     var bestP = low;
     var bestScore = double.negativeInfinity;
     for (var p = low; p <= high; p++) {
       var score = -(p - previous).abs().toDouble();
+      score -= _planFingers(events[index], p).strain * 0.5;
       var coverage = 0;
       for (var j = index + 1;
           j < events.length && j <= index + lookahead;
@@ -78,37 +84,77 @@ class FingeringEngine {
     return bestP;
   }
 
-  static FingeringFrame _assignFingers(TabEvent event, int position) {
-    final placements = <FingerPlacement>[];
-    final usedFingers = <int>{};
-
-    // Orden: primero por traste (los dedos bajos van a trastes bajos),
-    // luego por cuerda para resolver empates de forma estable.
-    final fretted = event.notes.where((n) => n.fret > 0).toList()
-      ..sort((a, b) {
-        final byFret = a.fret.compareTo(b.fret);
-        return byFret != 0 ? byFret : a.string.compareTo(b.string);
-      });
-
-    for (final note in fretted) {
-      var finger = (note.fret - position + 1).clamp(1, 4);
-      // Mismo traste en varias cuerdas con el dedo 1 => cejilla (se permite
-      // repetir dedo). Para trastes distintos, buscar el siguiente dedo libre.
-      if (usedFingers.contains(finger)) {
-        final isBarre = placements.any(
-            (p) => p.finger == finger && p.fret == note.fret);
-        if (!isBarre) {
-          while (usedFingers.contains(finger) && finger < 4) {
-            finger++;
-          }
-        }
-      }
-      usedFingers.add(finger);
-      placements.add(
-        FingerPlacement(finger: finger, string: note.string, fret: note.fret),
+  static FingeringFrame _assignFingers(TabEvent event, int position) =>
+      FingeringFrame(
+        handPosition: position,
+        placements: _planFingers(event, position).placements,
       );
+
+  /// Reparte los dedos 1..4 entre las notas pisadas con la mano en [position].
+  ///
+  /// Reglas físicas:
+  ///  - Un dedo nunca pisa dos cuerdas en trastes distintos.
+  ///  - Varias notas en el mismo traste usan dedos distintos mientras haya
+  ///    dedos libres; solo cuando las notas superan los 4 dedos se recurre a
+  ///    una cejilla (un dedo tumbado sobre varias cuerdas del mismo traste).
+  ///  - Dentro de un traste, la cuerda más grave recibe el dedo más bajo.
+  ///
+  /// El `strain` devuelto mide cuánto se desvían los dedos de su traste
+  /// natural (P..P+3 => dedos 1..4) más el coste de cada cejilla; permite a
+  /// [_choosePosition] comparar posiciones de mano candidatas.
+  static ({List<FingerPlacement> placements, double strain}) _planFingers(
+      TabEvent event, int position) {
+    // Agrupar notas pisadas por traste; dentro del traste, graves primero.
+    final byFret = <int, List<TabNote>>{};
+    for (final note in event.notes) {
+      if (note.fret > 0) (byFret[note.fret] ??= []).add(note);
+    }
+    final frets = byFret.keys.toList()..sort();
+    for (final fret in frets) {
+      byFret[fret]!.sort((a, b) => b.string.compareTo(a.string));
     }
 
-    return FingeringFrame(handPosition: position, placements: placements);
+    // Si las notas superan los 4 dedos, tumbar cejillas empezando por el
+    // traste con más cuerdas (el más grave en caso de empate).
+    final barredFrets = <int>{};
+    var slots = frets.fold(0, (sum, fret) => sum + byFret[fret]!.length);
+    while (slots > 4) {
+      int? bestFret;
+      for (final fret in frets) {
+        if (barredFrets.contains(fret) || byFret[fret]!.length < 2) continue;
+        if (bestFret == null ||
+            byFret[fret]!.length > byFret[bestFret]!.length) {
+          bestFret = fret;
+        }
+      }
+      if (bestFret == null) break; // >4 trastes distintos: imposible.
+      barredFrets.add(bestFret);
+      slots -= byFret[bestFret]!.length - 1;
+    }
+
+    final placements = <FingerPlacement>[];
+    var strain = barredFrets.length * 2.0;
+    var nextFinger = 1;
+    var remaining = slots;
+    for (final fret in frets) {
+      final notes = byFret[fret]!;
+      final isBarre = barredFrets.contains(fret);
+      final span = isBarre ? 1 : notes.length;
+      final natural = (fret - position + 1).clamp(1, 4).toInt();
+      // Anclar al traste natural, pero dejando dedos libres para los trastes
+      // superiores y sin retroceder sobre dedos ya ocupados.
+      var start = math.max(nextFinger, math.min(natural, 5 - remaining));
+      start = math.min(start, 4);
+      strain += (start - natural).abs();
+      for (var k = 0; k < notes.length; k++) {
+        final finger = isBarre ? start : math.min(start + k, 4);
+        placements.add(
+          FingerPlacement(finger: finger, string: notes[k].string, fret: fret),
+        );
+      }
+      nextFinger = math.min(start + span, 5);
+      remaining -= span;
+    }
+    return (placements: placements, strain: strain);
   }
 }

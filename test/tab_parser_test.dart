@@ -172,6 +172,72 @@ E|-----|
       expect(fingers.length, 3);
     });
 
+    test('dos cuerdas en el mismo traste usan dedos distintos (Mi mayor)', () {
+      const text = '''
+E|--0--|
+B|--0--|
+G|--1--|
+D|--2--|
+A|--2--|
+E|--0--|
+''';
+      final tab = TabParser.parse(text);
+      final frames = FingeringEngine.compute(tab);
+      final placements = frames.single.placements;
+
+      // Digitación estándar: índice en G1, medio en A2, anular en D2.
+      expect(placements.length, 3);
+      FingerPlacement at(int string) =>
+          placements.firstWhere((p) => p.string == string);
+      expect(at(2).finger, 1); // G, traste 1
+      expect(at(4).finger, 2); // A, traste 2 (grave => dedo más bajo)
+      expect(at(3).finger, 3); // D, traste 2
+    });
+
+    test('la cejilla solo aparece cuando faltan dedos (Fa mayor)', () {
+      const text = '''
+E|--1--|
+B|--1--|
+G|--2--|
+D|--3--|
+A|--3--|
+E|--1--|
+''';
+      final tab = TabParser.parse(text);
+      final frames = FingeringEngine.compute(tab);
+      final placements = frames.single.placements;
+
+      expect(placements.length, 6);
+      // Cejilla con el índice en el traste 1 (tres cuerdas).
+      final atFret1 = placements.where((p) => p.fret == 1);
+      expect(atFret1.map((p) => p.finger).toSet(), {1});
+      // El resto con dedos propios: medio en G2, anular en A3, meñique en D3.
+      FingerPlacement at(int string) =>
+          placements.firstWhere((p) => p.string == string);
+      expect(at(2).finger, 2);
+      expect(at(4).finger, 3);
+      expect(at(3).finger, 4);
+    });
+
+    test('un dedo nunca pisa dos trastes distintos a la vez', () {
+      final content =
+          File('examples/tablatura_ejemplo.txt').readAsStringSync();
+      final tab = TabParser.parse(content);
+      final frames = FingeringEngine.compute(tab);
+
+      for (final frame in frames) {
+        final fretByFinger = <int, int>{};
+        for (final p in frame.placements) {
+          final previous = fretByFinger[p.finger];
+          if (previous != null) {
+            expect(p.fret, previous,
+                reason: 'dedo ${p.finger} en trastes $previous y ${p.fret}');
+          }
+          fretByFinger[p.finger] = p.fret;
+        }
+      }
+    });
+
     test('todo el ejemplo produce digitaciones válidas', () {
       final content =
           File('examples/tablatura_ejemplo.txt').readAsStringSync();
