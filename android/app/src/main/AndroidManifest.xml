@@ -4,7 +4,7 @@
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.camera.front" android:required="false" />
     <application
-        android:label="Guitar Hands"
+        android:label="GuitarHands"
         android:name="${applicationName}"
         android:icon="@mipmap/launcher_icon">
         <activity

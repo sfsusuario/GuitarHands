@@ -1,4 +1,4 @@
-# Ejecuta Guitar Hands en el navegador (Flutter web).
+# Ejecuta GuitarHands en el navegador (Flutter web).
 #
 # Uso:
 #   .\run_on_browser.ps1                # modo debug en Chrome (hot reload)
@@ -63,7 +63,7 @@ if ($LASTEXITCODE -ne 0) {
 $runArgs = @('run', '-d', $Device, '--web-port', "$Port")
 if ($Release) { $runArgs += '--release' }
 
-Write-Host "Lanzando Guitar Hands en '$Device' (puerto $Port)..." -ForegroundColor Green
+Write-Host "Lanzando GuitarHands en '$Device' (puerto $Port)..." -ForegroundColor Green
 if ($Device -eq 'web-server') {
     Write-Host "Abre http://localhost:$Port cuando el servidor arranque." -ForegroundColor Green
 }

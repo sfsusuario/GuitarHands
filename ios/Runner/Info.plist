@@ -7,7 +7,7 @@
 		<key>CFBundleDevelopmentRegion</key>
 		<string>$(DEVELOPMENT_LANGUAGE)</string>
 		<key>CFBundleDisplayName</key>
-		<string>Guitar Hands</string>
+		<string>GuitarHands</string>
 		<key>CFBundleExecutable</key>
 		<string>$(EXECUTABLE_NAME)</string>
 		<key>CFBundleIdentifier</key>
@@ -27,7 +27,7 @@
 		<key>LSRequiresIPhoneOS</key>
 		<true/>
 		<key>NSCameraUsageDescription</key>
-		<string>Guitar Hands usa la cámara frontal para reconocer gestos faciales (guiños y parpadeos) que controlan la reproducción de la tablatura.</string>
+		<string>GuitarHands usa la cámara frontal para reconocer gestos faciales (guiños y parpadeos) que controlan la reproducción de la tablatura.</string>
 		<key>UIApplicationSceneManifest</key>
 		<dict>
 			<key>UIApplicationSupportsMultipleScenes</key>

@@ -1,4 +1,4 @@
-# Script para compilar el App Bundle (AAB) firmado de Guitar Hands (dev.fierro.guitarhands).
+# Script para compilar el App Bundle (AAB) firmado de GuitarHands (dev.fierro.guitarhands).
 param (
     [string]$VersionName = "",
     [int]$VersionCode    = 0

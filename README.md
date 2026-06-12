@@ -1,4 +1,4 @@
-# Guitar Hands
+# GuitarHands
 
 App Flutter para aprendices de guitarra: visualiza tablaturas animadas sobre un
 mástil que se desplaza suavemente, con una **mano 3D estilizada** que indica en

@@ -1,12 +1,12 @@
-# Política de privacidad — Guitar Hands
+# Política de privacidad — GuitarHands
 
 **Última actualización: 11 de junio de 2026**
 
-Esta política de privacidad describe cómo la aplicación **Guitar Hands** (identificador `dev.fierro.guitarhands`, en adelante "la app") trata la información cuando la usas. Guitar Hands es una app educativa para aprender guitarra mediante tablaturas animadas.
+Esta política de privacidad describe cómo la aplicación **GuitarHands** (identificador `dev.fierro.guitarhands`, en adelante "la app") trata la información cuando la usas. GuitarHands es una app educativa para aprender guitarra mediante tablaturas animadas.
 
 ## Resumen
 
-**Guitar Hands no recopila, almacena en servidores ni comparte ningún dato personal.** La app funciona completamente sin conexión, no requiere registro ni cuenta, no muestra anuncios y no incluye herramientas de análisis ni seguimiento de terceros.
+**GuitarHands no recopila, almacena en servidores ni comparte ningún dato personal.** La app funciona completamente sin conexión, no requiere registro ni cuenta, no muestra anuncios y no incluye herramientas de análisis ni seguimiento de terceros.
 
 ## Datos que se guardan en tu dispositivo
 
@@ -19,7 +19,7 @@ Esta información nunca sale de tu dispositivo. Al desinstalar la app, se elimin
 
 ## Cámara y gestos faciales
 
-Guitar Hands ofrece una función **opcional y desactivada por defecto** para controlar la reproducción con gestos faciales (pausar con ambos ojos cerrados, retroceder o avanzar con un guiño) usando la cámara frontal.
+GuitarHands ofrece una función **opcional y desactivada por defecto** para controlar la reproducción con gestos faciales (pausar con ambos ojos cerrados, retroceder o avanzar con un guiño) usando la cámara frontal.
 
 - La app solo accede a la cámara si activas esta función y concedes el permiso.
 - Las imágenes de la cámara se procesan **íntegramente en tu dispositivo** mediante la detección de rostros de ML Kit en el dispositivo.
